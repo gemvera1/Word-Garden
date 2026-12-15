@@ -1,0 +1,38 @@
+body {
+    background-color: #FDFBF7;
+    background-image: radial-gradient(#E5DFD0 1px, transparent 1px);
+    background-size: 24px 24px;
+    color: #1E293B;
+    overflow-x: hidden;
+}
+.urdu-text {
+    font-family: 'Noto Nastaliq Urdu', serif;
+    direction: rtl;
+    line-height: 2.15;
+}
+.btn-3d { transition: transform 0.1s ease, box-shadow 0.1s ease; }
+.btn-3d:active:not(:disabled) { transform: translateY(3px); box-shadow: none !important; }
+
+@keyframes gentleSway {
+    0%, 100% { transform: rotate(-3deg) scale(1); }
+    50% { transform: rotate(3deg) scale(1.04); }
+}
+.animate-sway { animation: gentleSway 3.5s ease-in-out infinite; transform-origin: bottom center; }
+
+@keyframes popIn {
+    0% { opacity: 0; transform: scale(0.9) translateY(10px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.animate-pop { animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+}
+.animate-shake { animation: shake 0.35s ease-in-out; }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #F8F4EA; }
+::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: #94A3B8; }

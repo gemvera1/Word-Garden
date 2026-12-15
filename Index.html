@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Garden - Urdu Vocabulary & Spaced Repetition</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Nunito', 'sans-serif'],
+                        urdu: ['"Noto Nastaliq Urdu"', 'serif'],
+                    },
+                    colors: {
+                        cream: { 50: '#FDFBF7', 100: '#F8F4EA', 200: '#EFE7D4' },
+                        garden: { 50: '#F0FDF4', 100: '#DCFCE7', 400: '#4ADE80', 500: '#22C55E', 600: '#16A34A', 700: '#15803D' },
+                        sunny: { 100: '#FEF9C3', 400: '#FACC15', 500: '#EAB308', 600: '#CA8A04' },
+                        skybrand: { 100: '#E0F2FE', 500: '#0EA5E9', 600: '#0284C7' }
+                    },
+                    boxShadow: {
+                        '3d-green': '0 4px 0 #15803D',
+                        '3d-green-active': '0 1px 0 #15803D',
+                        '3d-yellow': '0 4px 0 #CA8A04',
+                        '3d-blue': '0 4px 0 #0284C7',
+                        '3d-gray': '0 4px 0 #CBD5E1',
+                        'card': '0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.02)',
+                    }
+                }
+            }
+        };
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="min-h-screen flex flex-col selection:bg-sunny-400 selection:text-slate-900">
+
+    <div id="boot-error" style="display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:#dc2626;color:#fff;padding:12px 16px;font-family:monospace;font-size:13px;white-space:pre-wrap;"></div>
+
+    <header class="bg-white/95 backdrop-blur-md border-b-2 border-cream-200 sticky top-0 z-40">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <button onclick="switchTab('garden')" class="flex items-center gap-2.5 text-left group focus:outline-none">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-garden-400 to-garden-600 flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
+                    <svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22v-9" />
+                        <path d="M12 13c-3.5 0-6-2.5-6-6 3.5 0 6 2.5 6 6Z" fill="currentColor" fill-opacity="0.3"/>
+                        <path d="M12 16c3.5 0 6-2.5 6-6-3.5 0-6 2.5-6 6Z" fill="currentColor" fill-opacity="0.3"/>
+                        <circle cx="12" cy="5" r="2.5" fill="#FACC15" stroke="none"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-display font-black text-xl sm:text-2xl tracking-tight text-slate-800 leading-none">
+                        Word<span class="text-garden-600">Garden</span>
+                    </h1>
+                    <p class="text-xs font-medium text-slate-500 mt-0.5">Urdu Reading &amp; Spaced Repetition</p>
+                </div>
+            </button>
+
+            <nav class="flex items-center bg-cream-100 p-1.5 rounded-2xl border border-cream-200 order-3 sm:order-2 w-full sm:w-auto justify-around sm:justify-start">
+                <button id="nav-garden" onclick="switchTab('garden')" class="nav-btn flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl font-display font-bold text-sm transition-all">
+                    <span>🌻</span> Garden
+                </button>
+                <button id="nav-learn" onclick="switchTab('learn')" class="nav-btn flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl font-display font-bold text-sm transition-all">
+                    <span>💧</span> Practice
+                </button>
+                <button id="nav-difficult" onclick="switchTab('difficult')" class="nav-btn flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl font-display font-bold text-sm transition-all">
+                    <span>💫</span> Difficult (<span id="nav-difficult-count">0</span>)
+                </button>
+                <button id="nav-poem" onclick="switchTab('poem')" class="nav-btn flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl font-display font-bold text-sm transition-all">
+                    <span>📜</span> Reading / Poem
+                </button>
+                <button id="nav-parent" onclick="switchTab('parent')" class="nav-btn flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl font-display font-bold text-sm transition-all">
+                    <span>✏️</span> Manage Words
+                </button>
+            </nav>
+
+            <div class="flex items-center gap-2 sm:gap-3 order-2 sm:order-3">
+                <div id="profile-switcher-box" class="hidden items-center bg-cream-100 border border-cream-200 p-1 rounded-xl">
+                    <button id="profile-btn-son" onclick="switchProfile('son')" class="px-2.5 py-1 rounded-lg text-xs font-display font-extrabold transition-all">👦🏽 Son</button>
+                    <button id="profile-btn-parent" onclick="switchProfile('parent')" class="px-2.5 py-1 rounded-lg text-xs font-display font-extrabold transition-all">🧪 Parent Test</button>
+                </div>
+                <div class="flex items-center gap-1.5 bg-sunny-100 border border-sunny-400/50 px-3 py-1.5 rounded-xl">
+                    <span class="text-base">⭐</span>
+                    <span id="header-points" class="font-display font-extrabold text-sm text-amber-800">0</span>
+                </div>
+                <div class="flex items-center gap-1.5 bg-orange-100 border border-orange-300/60 px-3 py-1.5 rounded-xl">
+                    <span class="text-base">🔥</span>
+                    <span id="header-streak" class="font-display font-extrabold text-sm text-orange-800">0</span>
+                </div>
+                <button id="mute-toggle" onclick="toggleMute()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors">
+                    <span id="mute-icon">🔊</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="bg-cream-50/90 border-t border-cream-200">
+            <div class="max-w-5xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div id="lesson-pills-bar" class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 max-w-full"></div>
+                <div id="freq-filter-box" class="hidden items-center gap-2 shrink-0">
+                    <button id="freq-toggle-btn" onclick="toggleFreqFilter()" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-display font-extrabold border transition-all bg-garden-50 text-garden-700 border-garden-300 hover:bg-garden-100">
+                        <span id="freq-toggle-dot" class="w-2 h-2 rounded-full bg-garden-500"></span>
+                        <span id="freq-toggle-label">Freq ≥ 2 Only</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="parent-mode-banner" class="hidden bg-skybrand-600 text-white border-t border-skybrand-500">
+            <div class="max-w-5xl mx-auto px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-display font-bold">
+                <div class="flex items-center gap-2">
+                    <span>🛠️ PARENT MODE ACTIVE</span>
+                    <span class="opacity-85">• Full editing, profiles, word manager &amp; frequency filter enabled</span>
+                </div>
+                <button onclick="toggleParentMode()" class="px-2.5 py-0.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-extrabold transition-colors">
+                    Switch to Kid View
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8">
+
+        <section id="view-garden" class="space-y-6 animate-pop">
+            <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-card border-2 border-cream-200 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+                <div class="space-y-2 max-w-xl">
+                    <div id="garden-lesson-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-garden-50 text-garden-700 border border-garden-200 font-display font-bold text-xs">
+                        <span>🏡</span> All Lessons
+                    </div>
+                    <h2 class="font-display font-black text-2xl sm:text-3xl text-slate-800">Grow Your Urdu Word Garden!</h2>
+                    <p id="garden-subtitle" class="text-sm sm:text-base text-slate-600">Plant new high-frequency seeds and water thirsty sprouts so they grow into blooming flowers.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+                    <button id="btn-plant-seeds" onclick="startSession('plant')" class="btn-3d flex-1 sm:flex-initial bg-garden-500 hover:bg-garden-600 text-white font-display font-extrabold px-5 py-3.5 rounded-2xl shadow-3d-green flex items-center justify-center gap-2 text-sm sm:text-base">
+                        <span>🌱</span> Plant New Seeds (<span id="count-seeds-btn">0</span>)
+                    </button>
+                    <button id="btn-water-plants" onclick="startSession('water')" class="btn-3d flex-1 sm:flex-initial bg-skybrand-500 hover:bg-skybrand-600 text-white font-display font-extrabold px-5 py-3.5 rounded-2xl shadow-3d-blue flex items-center justify-center gap-2 text-sm sm:text-base">
+                        <span>💧</span> Water Plants (<span id="count-water-btn">0</span>)
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                <div class="bg-white rounded-2xl p-4 border-2 border-cream-200 shadow-sm flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-amber-100 flex items-center justify-center text-2xl">🌰</div>
+                    <div><div id="stat-seeds" class="font-display font-black text-2xl text-slate-800 leading-none">0</div><div class="text-xs font-bold text-slate-500 mt-1">Seeds Waiting</div></div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border-2 border-cream-200 shadow-sm flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-garden-100 flex items-center justify-center text-2xl">🌱</div>
+                    <div><div id="stat-sprouts" class="font-display font-black text-2xl text-garden-700 leading-none">0</div><div class="text-xs font-bold text-slate-500 mt-1">Sprouts</div></div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border-2 border-cream-200 shadow-sm flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-pink-100 flex items-center justify-center text-2xl">🌷</div>
+                    <div><div id="stat-buds" class="font-display font-black text-2xl text-pink-700 leading-none">0</div><div class="text-xs font-bold text-slate-500 mt-1">Growing Buds</div></div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border-2 border-cream-200 shadow-sm flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-sunny-100 flex items-center justify-center text-2xl">🌻</div>
+                    <div><div id="stat-blooms" class="font-display font-black text-2xl text-amber-600 leading-none">0</div><div class="text-xs font-bold text-slate-500 mt-1">Full Blooms</div></div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-card border-2 border-cream-200 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="font-display font-black text-lg text-slate-800 flex items-center gap-2"><span>🗺️</span> Garden Route (0% → 100%)</h3>
+                        <p id="garden-route-label" class="text-xs font-semibold text-slate-500 mt-0.5">Every planted &amp; watered word moves your path closer to 100% Full Bloom!</p>
+                    </div>
+                    <span id="garden-route-pct" class="px-3.5 py-1 rounded-full bg-garden-100 text-garden-700 font-display font-black text-sm">0%</span>
+                </div>
+                <div class="relative pt-1">
+                    <div class="flex justify-between text-[11px] font-display font-extrabold text-slate-400 mb-1.5 px-0.5">
+                        <span>🌰 0% Start</span><span>🌱 25% Sprouts</span><span>🌷 60% Buds</span><span>🌻 100% Mastered</span>
+                    </div>
+                    <div class="w-full h-4 bg-cream-200 rounded-full overflow-hidden p-0.5">
+                        <div id="garden-route-bar" class="h-full bg-gradient-to-r from-amber-400 via-garden-500 to-sunny-500 rounded-full transition-all duration-500" style="width: 0%;"></div>
+                    </div>
+                </div>
+                <div class="space-y-2.5 pt-1 border-t border-cream-100">
+                    <div class="flex items-center justify-between">
+                        <span class="font-display font-extrabold text-sm text-slate-700">🏅 Badges Earned (<span id="badges-earned-count">0</span> / <span id="badges-total-count">5</span>)</span>
+                        <span class="text-xs font-semibold text-slate-400">Keep practicing to unlock more!</span>
+                    </div>
+                    <div id="badges-shelf" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5"></div>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-display font-extrabold text-lg text-slate-800">Your Garden Beds (<span id="garden-showing-count">0</span> words)</h3>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button onclick="setGardenFilter('all')" data-gfilter="all" class="gfilter-btn px-3 py-1.5 rounded-xl text-xs font-display font-bold bg-slate-800 text-white">All</button>
+                        <button onclick="setGardenFilter('seed')" data-gfilter="seed" class="gfilter-btn px-3 py-1.5 rounded-xl text-xs font-display font-bold bg-white text-slate-600 border border-cream-200">🌰 Seeds</button>
+                        <button onclick="setGardenFilter('water')" data-gfilter="water" class="gfilter-btn px-3 py-1.5 rounded-xl text-xs font-display font-bold bg-white text-slate-600 border border-cream-200">💧 Thirsty</button>
+                        <button onclick="setGardenFilter('bloom')" data-gfilter="bloom" class="gfilter-btn px-3 py-1.5 rounded-xl text-xs font-display font-bold bg-white text-slate-600 border border-cream-200">🌻 Blooming</button>
+                    </div>
+                </div>
+                <div id="garden-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+        </section>
+
+        <section id="view-difficult" class="hidden space-y-6 animate-pop">
+            <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-card border-2 border-cream-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div class="space-y-1.5">
+                    <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-100 text-rose-700 font-display font-bold text-xs"><span>💫</span> Focus Helper</div>
+                    <h2 class="font-display font-black text-2xl sm:text-3xl text-slate-800">Difficult Words</h2>
+                    <p class="text-sm text-slate-600">Words your son missed or marked tricky appear here so you can practice them gently one by one.</p>
+                </div>
+                <button onclick="startDifficultSession()" class="btn-3d bg-rose-500 hover:bg-rose-600 text-white font-display font-extrabold px-5 py-3.5 rounded-2xl shadow-sm shrink-0">🎯 Practice Difficult Words</button>
+            </div>
+            <div id="difficult-words-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <section id="view-learn" class="hidden max-w-2xl mx-auto space-y-6 animate-pop">
+            <div id="session-lobby" class="bg-white rounded-3xl p-6 sm:p-8 shadow-card border-2 border-cream-200 text-center space-y-6">
+                <div class="w-16 h-16 mx-auto rounded-3xl bg-sunny-100 flex items-center justify-center text-4xl animate-sway">🌻</div>
+                <div class="space-y-2">
+                    <h2 class="font-display font-black text-2xl sm:text-3xl text-slate-800">Choose Your Practice Session</h2>
+                    <p id="lobby-lesson-desc" class="text-sm sm:text-base text-slate-600">Pick how you want to practice your Urdu words today.</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+                    <button onclick="startSession('plant')" class="btn-3d p-4 rounded-2xl bg-garden-50 hover:bg-garden-100 border-2 border-garden-300 space-y-1">
+                        <div class="text-2xl">🌱</div><div class="font-display font-extrabold text-base text-garden-800">Plant New Seeds</div><div class="text-xs text-garden-700">Learn new high-frequency words with flashcards &amp; quizzes.</div>
+                    </button>
+                    <button onclick="startSession('water')" class="btn-3d p-4 rounded-2xl bg-skybrand-100/70 hover:bg-skybrand-100 border-2 border-skybrand-500/40 space-y-1">
+                        <div class="text-2xl">💧</div><div class="font-display font-extrabold text-base text-skybrand-600">Water Plants</div><div class="text-xs text-slate-600">Review planted words so they grow into full blooms.</div>
+                    </button>
+                    <button onclick="startSession('mix')" class="btn-3d p-4 rounded-2xl bg-sunny-100/80 hover:bg-sunny-100 border-2 border-sunny-400 space-y-1">
+                        <div class="text-2xl">✨</div><div class="font-display font-extrabold text-base text-amber-800">Quick Mix</div><div class="text-xs text-amber-900">A fun mix of new seeds and review challenges.</div>
+                    </button>
+                </div>
+            </div>
+
+            <div id="session-arena" class="hidden space-y-4">
+                <div class="flex items-center gap-3">
+                    <button onclick="exitSession()" class="p-2 rounded-xl bg-white border border-cream-200 hover:bg-slate-100 text-slate-600 font-bold text-sm">✕ Exit</button>
+                    <div class="flex-1 h-4 bg-cream-200 rounded-full overflow-hidden p-0.5">
+                        <div id="session-progress-bar" class="h-full bg-gradient-to-r from-garden-400 to-garden-600 rounded-full transition-all duration-300" style="width: 10%;"></div>
+                    </div>
+                    <span id="session-counter" class="font-display font-extrabold text-xs text-slate-600">1 / 6</span>
+                </div>
+                <div id="practice-card" class="bg-white rounded-3xl p-6 sm:p-8 shadow-card border-2 border-cream-200"></div>
+            </div>
+
+            <div id="session-complete" class="hidden bg-white rounded-3xl p-8 shadow-card border-2 border-cream-200 text-center space-y-6">
+                <div class="text-6xl">🎉</div>
+                <div class="space-y-2">
+                    <h2 class="font-display font-black text-3xl text-slate-800">Session Complete!</h2>
+                    <p class="text-slate-600">MashAllah! Your Urdu word garden grew stronger today.</p>
+                </div>
+                <div class="flex justify-center gap-4">
+                    <div class="bg-sunny-100 px-5 py-3 rounded-2xl border border-sunny-400/50">
+                        <div id="complete-points" class="font-display font-black text-2xl text-amber-800">+0</div>
+                        <div class="text-xs font-bold text-amber-700">Points Earned</div>
+                    </div>
+                    <div class="bg-garden-50 px-5 py-3 rounded-2xl border border-garden-300">
+                        <div id="complete-accuracy" class="font-display font-black text-2xl text-garden-700">100%</div>
+                        <div class="text-xs font-bold text-garden-600">Accuracy</div>
+                    </div>
+                </div>
+                <div class="flex flex-col sm:flex-row justify-center gap-3">
+                    <button onclick="switchTab('garden')" class="btn-3d bg-garden-500 hover:bg-garden-600 text-white font-display font-extrabold px-6 py-3.5 rounded-2xl shadow-3d-green">Back to Garden 🌻</button>
+                    <button onclick="startSession('mix')" class="btn-3d bg-skybrand-500 hover:bg-skybrand-600 text-white font-display font-extrabold px-6 py-3.5 rounded-2xl shadow-3d-blue">Practice More 💧</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-parent" class="hidden space-y-6 animate-pop">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-5 bg-white rounded-3xl p-6 shadow-card border-2 border-cream-200 space-y-4 h-fit">
+                    <h2 id="form-title" class="font-display font-black text-xl text-slate-800 flex items-center gap-2"><span>🌱</span> Add New Urdu Word</h2>
+                    <form id="word-form" onsubmit="handleSaveWord(event)" class="space-y-3.5">
+                        <input type="hidden" id="edit-word-id" value="">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Lesson / Chapter</label>
+                            <select id="input-lesson" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-cream-200 focus:border-garden-500 focus:outline-none text-sm font-semibold bg-cream-50/50">
+                                <option value="1">1. چڑیا گھر کی سیر (Zoo Trip)</option>
+                                <option value="2">2. بچوں سے پیار (Kindness to Children)</option>
+                                <option value="3">3. میرا خُدا (Mera Khuda)</option>
+                                <option value="4" selected>4. نئے الفاظ (Custom Words)</option>
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="col-span-2">
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Urdu Word *</label>
+                                <input id="input-target" type="text" dir="rtl" required placeholder="مثال: کتاب" class="w-full px-3.5 py-2 rounded-xl border-2 border-cream-200 focus:border-garden-500 focus:outline-none urdu-text text-xl">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Picture Icon</label>
+                                <input id="input-pic" type="text" value="📖" maxlength="4" class="w-full px-3 py-2 rounded-xl border-2 border-cream-200 focus:border-garden-500 focus:outline-none text-center text-2xl">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="col-span-2">
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Roman Pronunciation</label>
+                                <input id="input-translit" type="text" placeholder="e.g. kitaab" class="w-full px-3.5 py-2 rounded-xl border-2 border-cream-200 focus:border-garden-500 focus:outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Frequency</label>
+                                <input id="input-freq" type="number" min="1" max="99" value="2" class="w-full px-3 py-2 rounded-xl border-2 border-cream-200 focus:border-garden-500 focus:outline-none text-sm font-bold">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Simple Meaning *</label>
+                            <input id="input-meaning" type="text" required placeholder="e.g. book" class="w-full px-3.5 py-2 rounded-xl border-2 border-cream-200 focus:border-garden-500 focus:outline-none text-sm font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Memory Tip / Story Context</label>
+                            <input id="input-mem" type="text" placeholder="Optional kid-friendly hint" class="w-full px-3.5 py-2 rounded-xl border-2 border-cream-200 focus:border-garden-500 focus:outline-none text-sm">
+                        </div>
+                        <div class="flex gap-2 pt-1">
+                            <button id="save-word-btn" type="submit" class="btn-3d flex-1 bg-garden-500 hover:bg-garden-600 text-white font-display font-extrabold py-3 rounded-2xl shadow-3d-green text-sm flex items-center justify-center gap-1.5"><span>➕</span> Add Seed to Garden</button>
+                            <button id="cancel-edit-btn" type="button" onclick="resetWordForm()" class="hidden px-4 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">Cancel</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="lg:col-span-7 bg-white rounded-3xl p-6 shadow-card border-2 border-cream-200 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="font-display font-black text-xl text-slate-800">Word List (<span id="library-count">0</span>)</h3>
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="downloadGoogleSheetCSV()" class="px-3 py-1.5 rounded-xl bg-garden-600 hover:bg-garden-700 text-white text-xs font-extrabold shadow-sm">📊 Export CSV for Google Drive</button>
+                            <button onclick="copyBakedHtmlForGoogleSites()" class="px-3 py-1.5 rounded-xl bg-skybrand-500 hover:bg-skybrand-600 text-white text-xs font-extrabold shadow-sm">📋 Copy HTML for Google Sites</button>
+                            <button onclick="restoreDefaultLessons()" class="px-3 py-1.5 rounded-xl bg-garden-50 hover:bg-garden-100 text-garden-700 border border-garden-200 text-xs font-bold">🔄 Restore All 3 Lessons</button>
+                            <button onclick="exportWordsJSON()" class="px-3 py-1.5 rounded-xl bg-cream-100 hover:bg-cream-200 text-slate-700 text-xs font-bold">⬇️ JSON Backup</button>
+                            <label class="px-3 py-1.5 rounded-xl bg-cream-100 hover:bg-cream-200 text-slate-700 text-xs font-bold cursor-pointer">⬆️ Import
+                                <input type="file" accept=".json" onchange="importWordsJSON(event)" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-skybrand-100/50 border border-skybrand-500/30 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-display font-extrabold text-skybrand-600">☁️ Live Google Drive Sheet Database (Optional)</span>
+                            <span id="drive-sync-status" class="text-[11px] font-bold text-slate-500">Not connected</span>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input id="drive-csv-url" type="url" placeholder="Paste Google Sheet 'Publish to web -> CSV' link here..." class="flex-1 px-3 py-2 rounded-xl border border-cream-200 bg-white text-xs focus:border-skybrand-500 focus:outline-none">
+                            <button type="button" onclick="connectAndSyncGoogleSheet()" class="px-4 py-2 rounded-xl bg-skybrand-600 hover:bg-skybrand-500 text-white font-display font-extrabold text-xs shrink-0">🔄 Sync from Drive</button>
+                        </div>
+                    </div>
+                    <input id="library-search" type="text" oninput="renderWordLibrary()" placeholder="Search Urdu word, Roman transliteration, or English meaning..." class="w-full px-4 py-2.5 rounded-2xl border-2 border-cream-200 focus:border-garden-500 focus:outline-none text-sm">
+                    <div id="word-library-list" class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 4: READING / POEM -->
+        <!-- VIEW 4: READING / POEM -->
+        <section id="view-poem" class="hidden max-w-3xl mx-auto space-y-6 animate-pop">
+            <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-card border-2 border-cream-200 space-y-6">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-cream-200 pb-4">
+                    <div>
+                        <div id="poem-chapter-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sunny-100 text-amber-900 font-display font-bold text-xs mb-1">
+                            <span>🌙</span> Chapter Reading
+                        </div>
+                        <h2 id="poem-chapter-heading" class="font-display font-black text-2xl sm:text-3xl text-slate-800">Loading…</h2>
+                        <p class="text-xs sm:text-sm text-slate-500">Click any Urdu word to hear it. Use Play/Pause/Stop for the full chapter.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="toggle-poem-translit" onclick="togglePoemTranslit()" class="hidden px-3 py-2 rounded-xl bg-cream-100 hover:bg-cream-200 text-xs font-display font-bold text-slate-700 border border-cream-200">Roman: ON</button>
+                        <button id="toggle-poem-meaning" onclick="togglePoemMeaning()" class="px-3 py-2 rounded-xl bg-cream-100 hover:bg-cream-200 text-xs font-display font-bold text-slate-700 border border-cream-200">Meaning: ON</button>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-display font-extrabold text-slate-500">📚 Chapter:</span>
+                    <div id="poem-chapter-pills" class="flex flex-wrap items-center gap-1.5"></div>
+                </div>
+
+                <div id="poem-playback-controls" class="flex flex-wrap items-center gap-2 bg-cream-50 border-2 border-cream-200 rounded-2xl p-3">
+                    <span class="text-xs font-display font-extrabold text-slate-500 mr-1">🔊 Read Aloud:</span>
+                    <button id="poem-play-all-btn" onclick="speakFullPoem()" class="btn-3d bg-garden-500 hover:bg-garden-600 text-white px-4 py-2 rounded-xl shadow-3d-green text-xs font-display font-extrabold">▶ Play All</button>
+                    <button id="poem-pause-btn" onclick="pausePoemReading()" class="px-4 py-2 rounded-xl bg-sunny-100 hover:bg-sunny-200 text-amber-900 border border-sunny-400 text-xs font-display font-extrabold">⏸ Pause</button>
+                    <button id="poem-stop-btn" onclick="stopPoemReading()" class="px-4 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 border border-rose-300 text-xs font-display font-extrabold">⏹ Stop</button>
+                    <span id="poem-playback-status" class="text-[11px] font-bold text-slate-500 ml-auto">Ready</span>
+                </div>
+
+                <div id="poem-verses-container" class="space-y-4"></div>
+
+                <div id="parent-poem-editor-box" class="hidden pt-4 border-t border-cream-200 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label id="custom-poem-label" for="custom-poem-input" class="text-xs font-bold uppercase tracking-wider text-slate-500">Paste or Edit Lines for This Chapter</label>
+                        <button onclick="resetDefaultPoem()" class="text-xs font-bold text-skybrand-600 hover:underline">Reset Default Lines</button>
+                    </div>
+                    <textarea id="custom-poem-input" rows="12" dir="rtl" oninput="handlePoemInput()" onblur="flushPoemDraft()" placeholder="یہاں اس سبق کی مکمل نظم یا عبارت درج کریں..." class="w-full px-4 py-3 rounded-2xl border-2 border-cream-200 focus:border-garden-500 focus:outline-none urdu-text text-xl text-slate-800 bg-cream-50/60"></textarea>
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-400">
+                        <span>💾 Auto-saved as you type</span>
+                        <span id="poem-save-status"></span>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                        <button onclick="copyBakedHtmlForGoogleSites()" class="px-4 py-2.5 rounded-xl bg-cream-100 hover:bg-cream-200 text-slate-700 border border-cream-200 font-display font-extrabold text-xs">📋 Copy Updated HTML for Google Sites</button>
+                        <button onclick="saveCustomPoemFromInput()" class="btn-3d bg-skybrand-500 hover:bg-skybrand-600 text-white font-display font-extrabold text-xs px-5 py-2.5 rounded-xl shadow-3d-blue">💾 Save Chapter Reading</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="text-center py-6 text-xs text-slate-400 font-medium flex flex-col sm:flex-row items-center justify-center gap-3 px-4">
+        <span>WordGarden Urdu • Fun Urdu Reading &amp; Word Garden</span>
+        <button id="parent-mode-toggle-btn" onclick="toggleParentMode()" class="px-3 py-1 rounded-xl bg-cream-100 hover:bg-cream-200 text-slate-600 font-display font-bold border border-cream-200 transition-colors">🔒 Parent Tools</button>
+    </footer>
+
+    <script>
+        window.addEventListener('error', function (e) {
+            var el = document.getElementById('boot-error');
+            if (!el) return;
+            el.style.display = 'block';
+            el.textContent += '\n❌ ' + (e.filename || '') + ':' + (e.lineno || '') + ' — ' + (e.message || e.error);
+        });
+    </script>
+
+    <script src="js/config.js"></script>
+    <script src="js/curriculum.js"></script>
+    <script src="js/readings.js"></script>
+    <script src="js/state.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/speech.js"></script>
+    <script src="js/ui/nav.js"></script>
+    <script src="js/ui/garden.js"></script>
+    <script src="js/ui/session.js"></script>
+    <script src="js/ui/manager.js"></script>
+    <script src="js/ui/poem.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
