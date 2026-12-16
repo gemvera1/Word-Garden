@@ -1,25 +1,19 @@
 window.WG = window.WG || {};
 
-/* ==========================================================
-   RENDER POEM VIEW
-   Always renders from DEFAULT_CHAPTER_READINGS first if saved
-   data is empty or mismatched. Guaranteed to switch chapters.
-   ========================================================== */
 WG.renderPoemView = function () {
     const prof = WG.getActiveProfile();
     const chId = String(prof.readingChapterId || '1');
     const lesson = (WG.LESSONS || []).find(l => String(l.id) === chId) || WG.LESSONS[1];
 
-    // Always pull fresh data for the selected chapter from defaults if needed
+    // Always use FRESH defaults if the saved chapter is empty
     let readings = (prof.chapterReadings && prof.chapterReadings[chId]) || [];
+    const fallback = (WG.DEFAULT_CHAPTER_READINGS && WG.DEFAULT_CHAPTER_READINGS[chId]) || [];
     if (!Array.isArray(readings) || readings.length === 0) {
-        const fallback = (WG.DEFAULT_CHAPTER_READINGS && WG.DEFAULT_CHAPTER_READINGS[chId]) || [];
         readings = fallback.map(v => ({ ...v }));
         if (prof.chapterReadings) prof.chapterReadings[chId] = readings.map(v => ({ ...v }));
         WG.saveState();
     }
 
-    // Update top header inside card
     const heading = document.getElementById('poem-chapter-heading');
     if (heading) {
         heading.innerHTML = `<span class="urdu-text text-3xl text-garden-700">${lesson.urduTitle}</span>`;
@@ -29,7 +23,6 @@ WG.renderPoemView = function () {
         badge.innerHTML = `<span>${lesson.icon}</span> <span class="urdu-text">${lesson.urduTitle}</span>`;
     }
 
-    // Update verses container
     const container = document.getElementById('poem-verses-container');
     if (container) {
         if (!readings.length) {
@@ -39,13 +32,11 @@ WG.renderPoemView = function () {
         }
     }
 
-    // Toggle button labels
     const translitBtn = document.getElementById('toggle-poem-translit');
     if (translitBtn) translitBtn.textContent = 'Roman: ' + (prof.showPoemTranslit ? 'ON' : 'OFF');
     const meaningBtn = document.getElementById('toggle-poem-meaning');
     if (meaningBtn) meaningBtn.textContent = 'Meaning: ' + (prof.showPoemMeaning ? 'ON' : 'OFF');
 
-    // Parent editor
     const textarea = document.getElementById('custom-poem-input');
     if (textarea && WG.parentModeUnlocked) {
         textarea.value = readings.map(l => l.urdu || '').join('\n');
@@ -59,14 +50,12 @@ WG.renderPoemView = function () {
     WG.updatePlaybackStatus('Ready');
 };
 
-/* Build one verse card with clickable Urdu words */
 function buildVerseHtml(line, i, prof) {
     const translitBlock = prof.showPoemTranslit && line.translit
         ? `<div class="text-xs italic text-slate-500 mt-1">${line.translit}</div>` : '';
     const meaningBlock = prof.showPoemMeaning && line.meaning
         ? `<div class="text-xs font-semibold text-garden-700 mt-1.5 bg-garden-50 border border-garden-200 rounded-lg px-2.5 py-1.5 inline-block">📘 ${line.meaning}</div>` : '';
 
-    // Split the Urdu line into clickable words
     const wordsHtml = String(line.urdu || '').split(/\s+/).filter(Boolean).map(w => {
         const esc = escapeForPoemAttr(w);
         return `<span class="urdu-word hover:bg-garden-100 hover:text-garden-700 cursor-pointer px-1 rounded transition-colors"
@@ -102,23 +91,20 @@ function escapeForPoemAttr(str) {
     return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
 }
 
-/* ==========================================================
-   CHAPTER SWITCH — force rebuild from DEFAULT_CHAPTER_READINGS
-   ========================================================== */
 window.selectReadingChapter = function (chId) {
     WG.stopPoemReading();
     const prof = WG.getActiveProfile();
     const id = String(chId);
     prof.readingChapterId = id;
 
-    // ALWAYS reset this chapter from built-in defaults so stale cached data can't stick
     const fallback = (WG.DEFAULT_CHAPTER_READINGS && WG.DEFAULT_CHAPTER_READINGS[id]) || [];
     if (!prof.chapterReadings) prof.chapterReadings = {};
     if (fallback.length > 0) {
         prof.chapterReadings[id] = fallback.map(v => ({ ...v }));
     }
-
+    prof.selectedLesson = id;
     WG.saveState();
+    WG.renderLessonPills();
     WG.renderPoemView();
 
     const container = document.getElementById('poem-verses-container');
@@ -127,9 +113,6 @@ window.selectReadingChapter = function (chId) {
     }
 };
 
-/* ==========================================================
-   TOGGLES
-   ========================================================== */
 window.togglePoemTranslit = function () {
     const prof = WG.getActiveProfile();
     prof.showPoemTranslit = !prof.showPoemTranslit;
@@ -144,9 +127,6 @@ window.togglePoemMeaning = function () {
     WG.renderPoemView();
 };
 
-/* ==========================================================
-   SPEAK SINGLE WORD
-   ========================================================== */
 WG.speakPoemWord = function (word) {
     if (!('speechSynthesis' in window)) return;
     if (WG.appState.muted) {
@@ -169,9 +149,6 @@ WG.speakPoemWord = function (word) {
     } catch (e) {}
 };
 
-/* ==========================================================
-   PLAY SINGLE LINE
-   ========================================================== */
 window.speakPoemLine = function (index) {
     const prof = WG.getActiveProfile();
     const chId = String(prof.readingChapterId || '1');
@@ -188,9 +165,6 @@ window.speakPoemLine = function (index) {
     }, 8000);
 };
 
-/* ==========================================================
-   PLAY ALL
-   ========================================================== */
 window.speakFullPoem = function () {
     if (!('speechSynthesis' in window)) {
         WG.showToast('Speech not supported in this browser', 'warn');
@@ -261,9 +235,6 @@ WG.clearVerseHighlight = function () {
     });
 };
 
-/* ==========================================================
-   PARENT EDITOR
-   ========================================================== */
 window.handlePoemInput = function () {
     const statusEl = document.getElementById('poem-save-status');
     if (statusEl) statusEl.textContent = '⏳ Draft…';

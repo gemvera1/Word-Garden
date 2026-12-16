@@ -123,27 +123,29 @@ window.switchTab = function (tab) {
     WG.refreshCurrentView();
 };
 
-/* Top lesson pills: when clicked, also switch the poem chapter if on Reading tab */
+/* Top lesson pills: syncs both selectedLesson AND readingChapterId */
 WG.renderLessonPills = function () {
     const bar = document.getElementById('lesson-pills-bar');
     if (!bar) return;
     const prof = WG.getActiveProfile();
+    const activeId = WG.currentTab === 'poem' ? String(prof.readingChapterId || '1') : String(prof.selectedLesson || 'all');
     bar.innerHTML = '';
     WG.LESSONS.forEach(lesson => {
         const btn = document.createElement('button');
-        const active = prof.selectedLesson === lesson.id || (WG.currentTab === 'poem' && String(prof.readingChapterId) === String(lesson.id));
+        const active = String(lesson.id) === activeId;
         btn.className = active
             ? 'px-3 py-1.5 rounded-xl text-xs font-display font-extrabold whitespace-nowrap bg-garden-600 text-white shadow-sm transition-all'
             : 'px-3 py-1.5 rounded-xl text-xs font-display font-extrabold whitespace-nowrap bg-white text-slate-600 border border-cream-200 hover:bg-cream-100 transition-all';
         btn.innerHTML = `<span class="mr-1">${lesson.icon}</span><span class="urdu-text">${lesson.urduTitle}</span>`;
         btn.onclick = () => {
             prof.selectedLesson = lesson.id;
-            // Sync to reading chapter if on Reading/Poem tab
-            if (WG.currentTab === 'poem' && lesson.id !== 'all') {
+            if (lesson.id !== 'all') {
                 prof.readingChapterId = String(lesson.id);
                 const fallback = (WG.DEFAULT_CHAPTER_READINGS && WG.DEFAULT_CHAPTER_READINGS[String(lesson.id)]) || [];
                 if (!prof.chapterReadings) prof.chapterReadings = {};
-                if (fallback.length > 0) prof.chapterReadings[String(lesson.id)] = fallback.map(v => ({ ...v }));
+                if (fallback.length > 0) {
+                    prof.chapterReadings[String(lesson.id)] = fallback.map(v => ({ ...v }));
+                }
             }
             WG.saveState();
             WG.renderLessonPills();

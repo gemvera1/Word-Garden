@@ -1,65 +1,114 @@
 window.WG = window.WG || {};
 
-// Words removed because they are misleading grammar forms, not standalone vocab
-WG.REMOVED_GRAMMAR_WORDS = [
-    'رہا', 'رہے', 'رہی', 'تھا', 'تھے', 'تھی / تھیں',
-    'نے', 'کرتے', 'دیتے', 'فرماتے', 'ملتے', 'کہتے', 'جاتے'
-];
+WG.REMOVED_GRAMMAR_WORDS = [];
 
 WG.isRemovedWord = function (w) {
     const t = String(w.target || '').trim();
     return WG.REMOVED_GRAMMAR_WORDS.includes(t);
 };
 
-// Remove stale/removed words from profile and ensure every chapter exists
+/* Strip ALL diacritics & normalize so بچے/بچّے, اُس/اس, کی/کِی match as the same word */
+WG.normalizeTargetKey = function (t) {
+    return String(t || '')
+        .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '') // remove all tashkeel
+        .replace(/[إأآا]/g, 'ا')
+        .replace(/[يى]/g, 'ی')
+        .replace(/[ک]/g, 'ک')
+        .replace(/[ہۃ]/g, 'ہ')
+        .replace(/[ےۓ]/g, 'ے')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+};
+
+WG.buildCleanWordList = function (customWords) {
+    const seen = new Set();
+    const out = [];
+
+    // 1. Authoritative curriculum first, deduped by normalized target
+    WG.INITIAL_URDU_CURRICULUM.forEach(w => {
+        if (WG.isRemovedWord(w)) return;
+        const key = WG.normalizeTargetKey(w.target);
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        out.push({ ...w });
+    });
+
+    // 2. Append custom words that don't collide
+    (customWords || []).forEach(w => {
+        if (WG.isRemovedWord(w)) return;
+        const key = WG.normalizeTargetKey(w.target);
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        out.push({ ...w });
+    });
+
+    return out;
+};
+
 WG.sanitizeProfile = function (prof) {
     if (!prof) return;
-    if (!Array.isArray(prof.words) || prof.words.length === 0) {
-        prof.words = WG.INITIAL_URDU_CURRICULUM.map(w => ({ ...w }));
-    } else {
-        // 1. Remove misleading grammar words
-        prof.words = prof.words.filter(w => !WG.isRemovedWord(w));
 
-        // 2. Repair meanings / duplicate labels using latest curriculum where IDs match
-        const latestById = new Map(WG.INITIAL_URDU_CURRICULUM.map(w => [w.id, w]));
-        prof.words = prof.words.map(w => {
-            const fresh = latestById.get(w.id);
-            if (fresh) {
-                // Keep the child's stage/streak, but refresh the text fields so meaning fixes take effect
-                return {
-                    ...w,
-                    target: fresh.target,
-                    translit: fresh.translit,
-                    meaning: fresh.meaning,
-                    pic: w.pic || fresh.pic,
-                    mem: fresh.mem,
-                    freq: fresh.freq,
-                    lessonId: fresh.lessonId
-                };
-            }
-            return w;
-        });
-    }
+    const customWords = Array.isArray(prof.words)
+        ? prof.words.filter(w =>
+            String(w.lessonId) === '5' ||
+            String(w.id || '').startsWith('custom-') ||
+            String(w.id || '').startsWith('sheet-')
+        )
+        : [];
 
-    // 3. Ensure chapterReadings exist for all chapters
+    const cleanList = WG.buildCleanWordList(customWords);
+
+    // Preserve progress by normalized target
+    const progressMap = new Map();
+    (prof.words || []).forEach(w => {
+        const key = WG.normalizeTargetKey(w.target);
+        if (!key) return;
+        if (!progressMap.has(key)) {
+            progressMap.set(key, {
+                stage: w.stage || 0,
+                streak: w.streak || 0,
+                nextReview: w.nextReview || Date.now(),
+                missedCount: w.missedCount || 0,
+                difficult: w.difficult || false,
+                wrongHistory: w.wrongHistory || []
+            });
+        }
+    });
+
+    prof.words = cleanList.map(w => {
+        const key = WG.normalizeTargetKey(w.target);
+        const saved = progressMap.get(key);
+        return {
+            ...w,
+            stage: saved ? saved.stage : 0,
+            streak: saved ? saved.streak : 0,
+            nextReview: saved ? saved.nextReview : Date.now(),
+            missedCount: saved ? saved.missedCount : 0,
+            difficult: saved ? saved.difficult : false,
+            wrongHistory: saved ? saved.wrongHistory : []
+        };
+    });
+
     if (!prof.chapterReadings) prof.chapterReadings = WG.cloneDefaultReadings();
-    ['1', '2', '3', '4'].forEach(chId => {
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15'].forEach(chId => {
         if (!Array.isArray(prof.chapterReadings[chId]) || prof.chapterReadings[chId].length === 0) {
             prof.chapterReadings[chId] = (WG.DEFAULT_CHAPTER_READINGS[chId] || []).map(v => ({ ...v }));
         }
     });
 
-    // 4. Ensure readingChapterId is valid
-    if (!prof.readingChapterId || !['1', '2', '3', '4'].includes(String(prof.readingChapterId))) {
+    const ch4 = prof.chapterReadings['4'];
+    if (Array.isArray(ch4) && ch4.length <= 1 && String(ch4[0] && ch4[0].urdu || '').includes('یہاں اپنے نئے اسباق')) {
+        prof.chapterReadings['4'] = (WG.DEFAULT_CHAPTER_READINGS['4'] || []).map(v => ({ ...v }));
+    }
+
+    if (!prof.readingChapterId || !['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15'].includes(String(prof.readingChapterId))) {
         prof.readingChapterId = '1';
     }
 };
 
 WG.getDefaultState = function () {
-    const baked = window.__BAKED_CURRICULUM__;
-    const baseWords = (baked && Array.isArray(baked.words) && baked.words.length > 0)
-        ? baked.words.filter(w => !WG.isRemovedWord(w)).map(w => ({ ...w, stage: 0, streak: 0, nextReview: Date.now() }))
-        : WG.INITIAL_URDU_CURRICULUM.filter(w => !WG.isRemovedWord(w)).map(w => ({ ...w }));
+    const baseWords = WG.buildCleanWordList([]);
     const baseReadings = WG.cloneDefaultReadings();
 
     const buildProfile = (name, emoji) => ({
@@ -96,23 +145,21 @@ WG.syncCurriculumAcrossProfiles = function (sourceProfileKey) {
     if (src.chapterReadings) dst.chapterReadings = JSON.parse(JSON.stringify(src.chapterReadings));
     if (Array.isArray(src.words)) {
         const dstProgressMap = new Map(
-            (dst.words || []).map(w => [w.id, {
-                stage: w.stage || 0,
-                streak: w.streak || 0,
-                nextReview: w.nextReview || Date.now(),
-                missedCount: w.missedCount || 0,
-                wrongHistory: w.wrongHistory || []
+            (dst.words || []).map(w => [WG.normalizeTargetKey(w.target), {
+                stage: w.stage || 0, streak: w.streak || 0, nextReview: w.nextReview || Date.now(),
+                missedCount: w.missedCount || 0, difficult: w.difficult || false, wrongHistory: w.wrongHistory || []
             }])
         );
         dst.words = src.words.map(w => {
-            const saved = dstProgressMap.get(w.id);
+            const saved = dstProgressMap.get(WG.normalizeTargetKey(w.target));
             return {
                 ...w,
                 stage: saved ? saved.stage : 0,
                 streak: saved ? saved.streak : 0,
                 nextReview: saved ? saved.nextReview : Date.now(),
-                missedCount: saved ? saved.missedCount : (w.missedCount || 0),
-                wrongHistory: saved ? saved.wrongHistory : (w.wrongHistory || [])
+                missedCount: saved ? saved.missedCount : 0,
+                difficult: saved ? saved.difficult : false,
+                wrongHistory: saved ? saved.wrongHistory : []
             };
         });
     }
@@ -148,17 +195,15 @@ WG.loadState = function () {
                             ...fallback.profiles.son,
                             ...(parsed.profiles.son || {}),
                             chapterReadings: { ...WG.cloneDefaultReadings(), ...((parsed.profiles.son && parsed.profiles.son.chapterReadings) || {}) },
-                            words: Array.isArray(parsed.profiles.son && parsed.profiles.son.words) && parsed.profiles.son.words.length > 0
-                                ? parsed.profiles.son.words
-                                : fallback.profiles.son.words.map(w => ({ ...w }))
+                            words: Array.isArray(parsed.profiles.son && parsed.profiles.son.words)
+                                ? parsed.profiles.son.words : []
                         },
                         parent: {
                             ...fallback.profiles.parent,
                             ...(parsed.profiles.parent || {}),
                             chapterReadings: { ...WG.cloneDefaultReadings(), ...((parsed.profiles.parent && parsed.profiles.parent.chapterReadings) || {}) },
-                            words: Array.isArray(parsed.profiles.parent && parsed.profiles.parent.words) && parsed.profiles.parent.words.length > 0
-                                ? parsed.profiles.parent.words
-                                : fallback.profiles.parent.words.map(w => ({ ...w }))
+                            words: Array.isArray(parsed.profiles.parent && parsed.profiles.parent.words)
+                                ? parsed.profiles.parent.words : []
                         }
                     }
                 };

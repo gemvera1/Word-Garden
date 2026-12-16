@@ -1,11 +1,10 @@
 window.WG = window.WG || {};
 
-/* -------------------- Save / Edit / Delete -------------------- */
 window.handleSaveWord = function (event) {
     event.preventDefault();
     const prof = WG.getActiveProfile();
     const editId = document.getElementById('edit-word-id').value || '';
-    const lessonId = document.getElementById('input-lesson').value || '4';
+    const lessonId = document.getElementById('input-lesson').value || '5';
     const target = (document.getElementById('input-target').value || '').trim();
     const pic = (document.getElementById('input-pic').value || '📖').trim();
     const translit = (document.getElementById('input-translit').value || '').trim();
@@ -35,6 +34,7 @@ window.handleSaveWord = function (event) {
         WG.showToast('New seed planted in your garden 🌱', 'success');
     }
 
+    WG.sanitizeProfile(prof);
     WG.syncCurriculumAcrossProfiles();
     WG.saveState();
     window.resetWordForm();
@@ -56,7 +56,7 @@ window.editWord = function (id) {
     const w = prof.words.find(x => x.id === id);
     if (!w) return;
     document.getElementById('edit-word-id').value = w.id;
-    document.getElementById('input-lesson').value = w.lessonId || '4';
+    document.getElementById('input-lesson').value = w.lessonId || '5';
     document.getElementById('input-target').value = w.target;
     document.getElementById('input-pic').value = w.pic || '📖';
     document.getElementById('input-translit').value = w.translit || '';
@@ -82,7 +82,6 @@ window.deleteWord = function (id) {
     WG.showToast('Word removed 🗑', 'info');
 };
 
-/* Quick picture change without opening full edit form */
 window.quickChangePic = function (id) {
     const prof = WG.getActiveProfile();
     const w = prof.words.find(x => x.id === id);
@@ -99,7 +98,6 @@ window.quickChangePic = function (id) {
     WG.showToast('Picture updated 🖼️', 'success');
 };
 
-/* Clear difficult flag for a word */
 window.clearDifficultWord = function (id) {
     const prof = WG.getActiveProfile();
     const w = prof.words.find(x => x.id === id);
@@ -114,7 +112,6 @@ window.clearDifficultWord = function (id) {
     WG.showToast('Removed from Difficult list ✅', 'info');
 };
 
-/* -------------------- Word Library List -------------------- */
 window.renderWordLibrary = function () {
     const listEl = document.getElementById('word-library-list');
     const countEl = document.getElementById('library-count');
@@ -166,7 +163,6 @@ window.renderWordLibrary = function () {
     }).join('');
 };
 
-/* -------------------- Export / Import -------------------- */
 window.exportWordsJSON = function () {
     const prof = WG.getActiveProfile();
     const data = { exportedAt: new Date().toISOString(), words: prof.words, chapterReadings: prof.chapterReadings };
@@ -190,6 +186,7 @@ window.importWordsJSON = function (event) {
                 prof.words = parsed.words.map(w => ({ ...w, nextReview: w.nextReview || Date.now() }));
             }
             if (parsed.chapterReadings) prof.chapterReadings = parsed.chapterReadings;
+            WG.sanitizeProfile(prof);
             WG.syncCurriculumAcrossProfiles();
             WG.saveState();
             window.renderWordLibrary();
@@ -251,10 +248,10 @@ window.connectAndSyncGoogleSheet = async function () {
             const urdu = row.urdu || row.target;
             const meaning = row.meaning || row.english;
             if (!urdu || !meaning) return;
-            if (prof.words.some(w => w.target === urdu)) return;
+            if (prof.words.some(w => WG.normalizeTargetKey(w.target) === WG.normalizeTargetKey(urdu))) return;
             prof.words.push({
                 id: row.id || `sheet-${Date.now()}-${added}`,
-                lessonId: row.lessonid || row.lesson || '4',
+                lessonId: row.lessonid || row.lesson || '5',
                 target: urdu, translit: row.translit || '',
                 meaning, freq: parseInt(row.freq || '2', 10) || 2,
                 pic: row.picture || row.pic || '📖',
@@ -265,6 +262,7 @@ window.connectAndSyncGoogleSheet = async function () {
             });
             added++;
         });
+        WG.sanitizeProfile(prof);
         WG.syncCurriculumAcrossProfiles();
         WG.saveState();
         window.renderWordLibrary();
@@ -278,20 +276,28 @@ window.connectAndSyncGoogleSheet = async function () {
 };
 
 window.restoreDefaultLessons = function () {
-    if (!confirm('Restore all 3 built-in lessons and chapter readings? Custom words will be kept.')) return;
+    if (!confirm('Restore all built-in lessons cleanly? Custom words in Lesson 5 will be kept.')) return;
     const prof = WG.getActiveProfile();
-    const customWords = (prof.words || []).filter(w => String(w.lessonId) === '4' || String(w.id).startsWith('custom') || String(w.id).startsWith('sheet'));
-    const defaultWords = WG.INITIAL_URDU_CURRICULUM
-        .filter(w => !WG.isRemovedWord(w))
-        .map(w => ({ ...w, stage: 0, streak: 0, nextReview: Date.now(), missedCount: 0, wrongHistory: [] }));
-    prof.words = [...defaultWords, ...customWords];
+
+    // Keep custom words (Lesson 5 or user-added)
+    const customWords = (prof.words || []).filter(w =>
+        String(w.lessonId) === '5' ||
+        String(w.id || '').startsWith('custom-') ||
+        String(w.id || '').startsWith('sheet-')
+    );
+
+    // Clean rebuild from curriculum + custom (deduped by normalized target)
+    prof.words = WG.buildCleanWordList(customWords);
     prof.chapterReadings = WG.cloneDefaultReadings();
+
+    WG.sanitizeProfile(prof);
     WG.syncCurriculumAcrossProfiles();
     WG.saveState();
     window.renderWordLibrary();
     WG.renderPoemView();
+    WG.renderLessonPills();
     WG.refreshCurrentView();
-    WG.showToast('Default lessons restored 🔄', 'success');
+    WG.showToast('Default lessons restored cleanly 🔄', 'success');
 };
 
 window.copyBakedHtmlForGoogleSites = function () {
